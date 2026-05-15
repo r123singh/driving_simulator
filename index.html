@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Car Driving Simulation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .simulation-area {
+            display: grid;
+            grid-template-columns: 1fr 2fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .left-panel {
+            background: rgba(0,0,0,0.3);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .center-panel {
+            background: rgba(0,0,0,0.4);
+            border-radius: 20px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .right-panel {
+            background: rgba(0,0,0,0.3);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .traffic-light {
+            width: 80px;
+            height: 200px;
+            background: #222;
+            border-radius: 20px;
+            margin: 0 auto 20px;
+            padding: 15px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+            position: relative;
+        }
+
+        .light {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            margin: 10px auto;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .light.red { background: #f00; box-shadow: 0 0 20px 5px #f44; }
+        .light.yellow { background: #ff0; box-shadow: 0 0 20px 5px #ff8; }
+        .light.green { background: #0f0; box-shadow: 0 0 20px 5px #8f8; }
+        .light.off { background: #333; box-shadow: none; }
+
+        .car-view {
+            position: relative;
+            width: 100%;
+            height: 400px;
+            background: linear-gradient(to top, #222 60%, #aee7ff 100%);
+            border-radius: 30px 30px 60px 60px/40px 40px 100px 100px;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        .windshield {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 60%;
+            background: rgba(174,231,255,0.25);
+            border-radius: 30px 30px 80px 80px/40px 40px 120px 120px;
+            z-index: 1;
+            box-shadow: inset 0 8px 24px rgba(255,255,255,0.2);
+        }
+
+        .wiper {
+            position: absolute;
+            left: 50%;
+            top: 45%;
+            width: 180px;
+            height: 8px;
+            background: #444;
+            border-radius: 4px;
+            transform: translate(-50%,0) rotate(-15deg);
+            z-index: 2;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        .wiper::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: -6px;
+            width: 30px;
+            height: 20px;
+            background: linear-gradient(90deg,#888,#ccc);
+            border-radius: 8px 12px 12px 8px/10px 10px 10px 10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+
+        .dashboard {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 80px;
+            background: linear-gradient(to top,#333 80%,#555 100%);
+            border-radius: 0 0 60px 60px/0 0 80px 80px;
+            z-index: 3;
+            box-shadow: 0 -2px 12px rgba(0,0,0,0.5);
+        }
+
+        .speedometer {
+            position: absolute;
+            left: 50%;
+            bottom: 15px;
+            width: 100px;
+            height: 100px;
+            background: radial-gradient(circle at 60% 40%, rgba(255,255,255,0.1) 10%, #222 80%);
+            border-radius: 50%;
+            border: 4px solid #888;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+            transform: translateX(-50%);
+            z-index: 4;
+        }
+
+        .speed-needle {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 6px;
+            height: 40px;
+            background: #e22;
+            border-radius: 3px;
+            transform: translate(-50%,-100%) rotate(0deg);
+            transform-origin: bottom center;
+            transition: transform 0.2s cubic-bezier(.4,2,.4,1);
+        }
+
+        .speed-center {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 12px;
+            height: 12px;
+            background: #fff;
+            border-radius: 50%;
+            border: 2px solid #888;
+            transform: translate(-50%,-50%);
+        }
+
+        .speed-label {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            color: #fff;
+            font-size: 12px;
+            font-family: sans-serif;
+            transform: translate(-50%,40px);
+        }
+
+        .speed-value {
+            font-size: 24px;
+            color: #fff;
+            font-family: monospace;
+            position: absolute;
+            left: 50%;
+            bottom: 40px;
+            transform: translateX(-50%);
+            z-index: 10;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+        }
+
+        .steering-wheel {
+            position: absolute;
+            left: 50%;
+            bottom: 30px;
+            width: 140px;
+            height: 140px;
+            background: radial-gradient(circle at 60% 40%, #444 60%, #222 100%);
+            border-radius: 50%;
+            border: 8px solid #222;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+            transform: translateX(-50%) rotate(0deg);
+            z-index: 5;
+            transition: transform 0.2s cubic-bezier(.4,2,.4,1);
+        }
+
+        .steering-center {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 40px;
+            height: 40px;
+            background: #222;
+            border-radius: 50%;
+            border: 4px solid #888;
+            transform: translate(-50%,-50%);
+        }
+
+        .steering-spoke {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 12px;
+            height: 60px;
+            background: #888;
+            border-radius: 6px;
+            transform: translate(-50%,-50%);
+        }
+
+        .controls-section {
+            display: flex;
+            gap: 30px;
+            align-items: flex-end;
+            margin-top: 20px;
+        }
+
+        .gearbox {
+            width: 100px;
+            height: 100px;
+            background: #222;
+            border-radius: 20px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .gear-pattern {
+            width: 80px;
+            height: 80px;
+            position: relative;
+        }
+
+        .gear-lines {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+
+        .gear-line {
+            position: absolute;
+            background: #bbb;
+            border-radius: 2px;
+        }
+
+        .gear-number {
+            position: absolute;
+            color: #fff;
+            font-size: 12px;
+            font-family: sans-serif;
+            font-weight: bold;
+        }
+
+        .gear-pointer {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: #e22;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            transition: all 0.2s cubic-bezier(.4,2,.4,1);
+            z-index: 10;
+        }
+
+        .pedals {
+            display: flex;
+            flex-direction: row;
+            gap: 15px;
+            align-items: flex-end;
+        }
+
+        .pedal {
+            width: 35px;
+            height: 60px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.1s ease-in-out;
+        }
+
+        .pedal.clutch {
+            background: linear-gradient(to bottom,#444 60%,#888 100%);
+        }
+
+        .pedal.brake {
+            background: linear-gradient(to bottom,#444 60%,#e22 100%);
+        }
+
+        .pedal.accelerator {
+            background: linear-gradient(to bottom,#444 60%,#2e2 100%);
+        }
+
+        .pedal.pressed {
+            background-color: #e22 !important;
+            transform: translateY(8px);
+            box-shadow: 0 0 15px rgba(226,34,34,0.6);
+        }
+
+        .pedal-label {
+            color: #fff;
+            font-size: 12px;
+            margin-top: 5px;
+            font-family: sans-serif;
+            font-weight: bold;
+        }
+
+        .pedal-base {
+            width: 16px;
+            height: 10px;
+            background: #222;
+            border-radius: 4px;
+            margin-bottom: 5px;
+        }
+
+        .status-panel {
+            background: rgba(0,0,0,0.4);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .status-label {
+            font-weight: bold;
+            color: #ccc;
+        }
+
+        .status-value {
+            font-family: monospace;
+            color: #fff;
+        }
+
+        .instructions {
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .instructions h3 {
+            margin-bottom: 15px;
+            color: #fff;
+        }
+
+        .instructions ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .instructions li {
+            margin-bottom: 8px;
+            padding: 8px 12px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .instructions .key {
+            background: #333;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-weight: bold;
+        }
+
+        .simulation-features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .feature-card {
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            padding: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .feature-card h4 {
+            margin-bottom: 10px;
+            color: #fff;
+        }
+
+        .feature-card p {
+            font-size: 14px;
+            opacity: 0.9;
+            line-height: 1.4;
+        }
+
+        @media (max-width: 768px) {
+            .simulation-area {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .controls-section {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .pedals {
+                order: -1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚗 Car Driving Simulation</h1>
+            <p>Experience realistic manual transmission driving with interactive controls</p>
+        </div>
+
+        <div class="simulation-area">
+            <!-- Left Panel - Traffic Light & Status -->
+            <div class="left-panel">
+                <div class="traffic-light">
+                    <div id="redLight" class="light red"></div>
+                    <div id="yellowLight" class="light yellow off"></div>
+                    <div id="greenLight" class="light green off"></div>
+                </div>
+                
+                <div class="status-panel">
+                    <h3>Vehicle Status</h3>
+                    <div class="status-grid">
+                        <div class="status-item">
+                            <span class="status-label">Engine:</span>
+                            <span id="engineStatus" class="status-value">OFF</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">Gear:</span>
+                            <span id="gearStatus" class="status-value">N</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">Clutch:</span>
+                            <span id="clutchStatus" class="status-value">UP</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">Brake:</span>
+                            <span id="brakeStatus" class="status-value">UP</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">Accelerator:</span>
+                            <span id="acceleratorStatus" class="status-value">UP</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">Speed:</span>
+                            <span id="speedStatus" class="status-value">0 km/h</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center Panel - Car View -->
+            <div class="center-panel">
+                <div class="car-view">
+                    <div class="windshield"></div>
+                    <div class="wiper"></div>
+                    <div class="dashboard">
+                        <div class="speedometer">
+                            <div id="speedNeedle" class="speed-needle"></div>
+                            <div class="speed-center"></div>
+                            <div class="speed-label">km/h</div>
+                        </div>
+                        <div id="speedValue" class="speed-value">0</div>
+                    </div>
+                    <div id="steeringWheel" class="steering-wheel">
+                        <div class="steering-center"></div>
+                        <div class="steering-spoke"></div>
+                        <div class="steering-spoke" style="transform: translate(-50%,-50%) rotate(120deg);"></div>
+                        <div class="steering-spoke" style="transform: translate(-50%,-50%) rotate(240deg);"></div>
+                    </div>
+                </div>
+
+                <div class="controls-section">
+                    <div class="gearbox">
+                        <div class="gear-pattern">
+                            <svg width="80" height="80" viewBox="0 0 80 80">
+                                <line x1="40" y1="70" x2="40" y2="10" stroke="#bbb" stroke-width="3"/>
+                                <line x1="40" y1="40" x2="10" y2="25" stroke="#bbb" stroke-width="3"/>
+                                <line x1="40" y1="40" x2="70" y2="25" stroke="#bbb" stroke-width="3"/>
+                                <line x1="40" y1="40" x2="10" y2="55" stroke="#bbb" stroke-width="3"/>
+                                <line x1="40" y1="40" x2="70" y2="55" stroke="#bbb" stroke-width="3"/>
+                                <text id="gear1" x="40" y="8" text-anchor="middle" fill="#fff" font-size="12" font-family="sans-serif">1</text>
+                                <text id="gear2" x="10" y="22" text-anchor="middle" fill="#fff" font-size="12" font-family="sans-serif">2</text>
+                                <text id="gear3" x="70" y="22" text-anchor="middle" fill="#fff" font-size="12" font-family="sans-serif">3</text>
+                                <text id="gear4" x="10" y="62" text-anchor="middle" fill="#fff" font-size="12" font-family="sans-serif">4</text>
+                                <text id="gear5" x="70" y="62" text-anchor="middle" fill="#fff" font-size="12" font-family="sans-serif">5</text>
+                                <text id="gearR" x="40" y="78" text-anchor="middle" fill="#fff" font-size="12" font-family="sans-serif">R</text>
+                                <circle cx="40" cy="40" r="8" fill="#e2e2e2" stroke="#888" stroke-width="2"/>
+                            </svg>
+                            <div id="gearBoxPointer" class="gear-pointer"></div>
+                        </div>
+                    </div>
+
+                    <div class="pedals">
+                        <div id="clutchPedal" class="pedal clutch">
+                            <div class="pedal-label">C</div>
+                            <div style="flex:1"></div>
+                            <div class="pedal-base"></div>
+                        </div>
+                        <div id="brakePedal" class="pedal brake">
+                            <div class="pedal-label">B</div>
+                            <div style="flex:1"></div>
+                            <div class="pedal-base"></div>
+                        </div>
+                        <div id="acceleratorPedal" class="pedal accelerator">
+                            <div class="pedal-label">A</div>
+                            <div style="flex:1"></div>
+                            <div class="pedal-base"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel - Instructions & Features -->
+            <div class="right-panel">
+                <div class="instructions">
+                    <h3>🎮 Controls</h3>
+                    <ul>
+                        <li><span class="key">S</span> - Start/Stop Engine</li>
+                        <li><span class="key">C</span> - Clutch Pedal (hold)</li>
+                        <li><span class="key">B</span> - Brake Pedal (hold)</li>
+                        <li><span class="key">A</span> - Accelerator Pedal (hold)</li>
+                        <li><span class="key">1-5</span> - Shift to Gear 1-5 (while clutch held)</li>
+                        <li><span class="key">R</span> - Reverse Gear (while clutch held)</li>
+                        <li><span class="key">←/→</span> - Steer Left/Right (hold)</li>
+                    </ul>
+                </div>
+
+                <div class="simulation-features">
+                    <div class="feature-card">
+                        <h4>🔧 Realistic Physics</h4>
+                        <p>Experience authentic manual transmission behavior with proper gear ratios and engine response.</p>
+                    </div>
+                    <div class="feature-card">
+                        <h4>🎵 Engine Audio</h4>
+                        <p>Dynamic engine sound that changes based on RPM, gear, and acceleration.</p>
+                    </div>
+                    <div class="feature-card">
+                        <h4>🚦 Traffic Light</h4>
+                        <p>Interactive traffic light system that affects driving conditions.</p>
+                    </div>
+                    <div class="feature-card">
+                        <h4>📊 Live Dashboard</h4>
+                        <p>Real-time speedometer and status monitoring for complete driving feedback.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Audio -->
+    <audio id="engineSound" src="assets/audio/car-engine-noise.mp3" loop></audio>
+
+    <script>
+        // --- Simulation State ---
+        let engineStarted = false;
+        let clutchPressed = false;
+        let brakePressed = false;
+        let acceleratorPressed = false;
+        let currentGear = 0; // 0 = Neutral, 1-5 = Gears, -1 = Reverse
+        let speed = 0; // km/h
+        let steeringAngle = 0; // degrees, -45 (left) to 45 (right)
+        let trafficLightState = 'red'; // red, yellow, green
+        let trafficLightTimer = 0;
+        let engineRPM = 0;
+        let engineSound = document.getElementById('engineSound');
+
+        // Gear mapping
+        const gearMap = {
+            'Digit1': 1, 'Digit2': 2, 'Digit3': 3, 'Digit4': 4, 'Digit5': 5, 'KeyR': -1
+        };
+        
+        const gearPointerPos = {
+            0: {x: 40, y: 40}, // Neutral
+            1: {x: 40, y: 10}, 2: {x: 10, y: 25}, 3: {x: 70, y: 25},
+            4: {x: 10, y: 55}, 5: {x: 70, y: 55}, '-1': {x: 40, y: 70}
+        };
+        
+        const gearLabel = {0: 'N', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', '-1': 'R'};
+
+        // --- UI Elements ---
+        const clutchPedal = document.getElementById('clutchPedal');
+        const brakePedal = document.getElementById('brakePedal');
+        const acceleratorPedal = document.getElementById('acceleratorPedal');
+        const gearBoxPointer = document.getElementById('gearBoxPointer');
+        const speedValue = document.getElementById('speedValue');
+        const speedNeedle = document.getElementById('speedNeedle');
+        const steeringWheel = document.getElementById('steeringWheel');
+        const engineStatus = document.getElementById('engineStatus');
+        const gearStatus = document.getElementById('gearStatus');
+        const clutchStatus = document.getElementById('clutchStatus');
+        const brakeStatus = document.getElementById('brakeStatus');
+        const acceleratorStatus = document.getElementById('acceleratorStatus');
+        const speedStatus = document.getElementById('speedStatus');
+        const redLight = document.getElementById('redLight');
+        const yellowLight = document.getElementById('yellowLight');
+        const greenLight = document.getElementById('greenLight');
+
+        // --- Traffic Light System ---
+        function updateTrafficLight() {
+            trafficLightTimer++;
+            
+            if (trafficLightTimer > 300) { // 5 seconds per state
+                trafficLightTimer = 0;
+                switch(trafficLightState) {
+                    case 'red':
+                        trafficLightState = 'green';
+                        break;
+                    case 'green':
+                        trafficLightState = 'yellow';
+                        break;
+                    case 'yellow':
+                        trafficLightState = 'red';
+                        break;
+                }
+            }
+            
+            // Update light visuals
+            redLight.className = `light ${trafficLightState === 'red' ? 'red' : 'off'}`;
+            yellowLight.className = `light ${trafficLightState === 'yellow' ? 'yellow' : 'off'}`;
+            greenLight.className = `light ${trafficLightState === 'green' ? 'green' : 'off'}`;
+        }
+
+        // --- Engine Sound System ---
+        function updateEngineSound() {
+            if (!engineStarted) {
+                engineSound.pause();
+                engineSound.currentTime = 0;
+                return;
+            }
+            
+            // Calculate RPM based on gear, speed, and accelerator
+            let baseRPM = 800; // Idle RPM
+            if (currentGear > 0) {
+                baseRPM = 800 + (speed * 20) + (acceleratorPressed ? 2000 : 0);
+            } else if (acceleratorPressed) {
+                baseRPM = 2000; // Revving in neutral
+            }
+            
+            // Adjust playback rate based on RPM
+            let playbackRate = Math.max(0.5, Math.min(2.0, baseRPM / 2000));
+            engineSound.playbackRate = playbackRate;
+            
+            if (engineSound.paused) {
+                engineSound.volume = 0.3;
+                engineSound.play();
+            }
+        }
+
+        // --- Pedal Visuals ---
+        function updatePedalState() {
+            clutchPedal.classList.toggle('pressed', clutchPressed);
+            brakePedal.classList.toggle('pressed', brakePressed);
+            acceleratorPedal.classList.toggle('pressed', acceleratorPressed);
+        }
+
+        // --- Gearbox Visuals ---
+        function updateGearBoxPointer() {
+            let pos = gearPointerPos[currentGear] || gearPointerPos[0];
+            gearBoxPointer.style.left = pos.x + 'px';
+            gearBoxPointer.style.top = pos.y + 'px';
+
+            // Highlight gear numbers
+            for (let g of [1,2,3,4,5]) {
+                document.getElementById('gear'+g).classList.toggle('gear-selected', currentGear===g);
+            }
+            document.getElementById('gearR').classList.toggle('gear-selected', currentGear===-1);
+        }
+
+        // --- Status Panel ---
+        function updateStatusPanel() {
+            engineStatus.textContent = engineStarted ? 'ON' : 'OFF';
+            gearStatus.textContent = gearLabel[currentGear];
+            clutchStatus.textContent = clutchPressed ? 'DOWN' : 'UP';
+            brakeStatus.textContent = brakePressed ? 'DOWN' : 'UP';
+            acceleratorStatus.textContent = acceleratorPressed ? 'DOWN' : 'UP';
+            speedStatus.textContent = Math.round(speed) + ' km/h';
+        }
+
+        // --- Speedometer ---
+        function updateSpeedometer() {
+            speedValue.textContent = Math.round(speed);
+            // Needle: 0 km/h = 30deg, 120 km/h = 330deg (max)
+            let angle = 30 + Math.min(speed, 120) * 2.5;
+            speedNeedle.style.transform = `translate(-50%,-100%) rotate(${angle}deg)`;
+        }
+
+        // --- Steering Wheel ---
+        function updateSteeringWheel() {
+            steeringWheel.style.transform = `translateX(-50%) rotate(${steeringAngle}deg)`;
+        }
+
+        // --- Enhanced Driving Simulation ---
+        function updateDriving() {
+            // Traffic light affects driving
+            let trafficLightEffect = 1;
+            if (trafficLightState === 'red' && speed > 0) {
+                trafficLightEffect = 0.3; // Slow down at red light
+            } else if (trafficLightState === 'yellow' && speed > 20) {
+                trafficLightEffect = 0.7; // Moderate slowdown at yellow
+            }
+
+            // Engine off - speed drops to 0
+            if (!engineStarted) {
+                if (speed > 0) speed -= 1;
+                if (speed < 0) speed = 0;
+                updateSpeedometer();
+                return;
+            }
+
+            // Clutch pressed - transmission disengaged
+            if (clutchPressed) {
+                if (speed > 0) speed -= (brakePressed ? 3 : 0.5);
+                if (speed < 0) speed = 0;
+                updateSpeedometer();
+                return;
+            }
+
+            // Neutral gear - can't accelerate
+            if (currentGear === 0) {
+                if (speed > 0) speed -= (brakePressed ? 3 : 0.8);
+                if (speed < 0) speed = 0;
+                updateSpeedometer();
+                return;
+            }
+
+            // In gear - simulate acceleration
+            let maxSpeed = 0;
+            let acceleration = 0;
+            
+            switch (currentGear) {
+                case 1: maxSpeed = 30; acceleration = 0.8; break;
+                case 2: maxSpeed = 55; acceleration = 1.2; break;
+                case 3: maxSpeed = 85; acceleration = 1.5; break;
+                case 4: maxSpeed = 110; acceleration = 1.8; break;
+                case 5: maxSpeed = 140; acceleration = 2.0; break;
+                case -1: maxSpeed = 20; acceleration = 0.6; break; // Reverse
+            }
+            
+            // Apply traffic light effect
+            maxSpeed *= trafficLightEffect;
+            
+            if (acceleratorPressed) {
+                if (speed < maxSpeed) speed += acceleration;
+                if (speed > maxSpeed) speed -= 0.5;
+            } else {
+                // No accelerator - engine braking
+                if (speed > 0) speed -= (brakePressed ? 4 : 1);
+                if (speed < 0) speed = 0;
+            }
+            
+            // Brake application
+            if (brakePressed && speed > 0) {
+                speed -= 3;
+                if (speed < 0) speed = 0;
+            }
+            
+            // Clamp speed
+            if (speed < 0) speed = 0;
+            if (speed > maxSpeed) speed = maxSpeed;
+            
+            updateSpeedometer();
+        }
+
+        // --- Keyboard Controls ---
+        document.addEventListener('keydown', function(e) {
+            switch (e.code) {
+                case 'KeyS': // Start/Stop engine
+                    if (!engineStarted) {
+                        engineStarted = true;
+                        updateEngineSound();
+                    } else if (speed === 0) {
+                        engineStarted = false;
+                        updateEngineSound();
+                    }
+                    updateStatusPanel();
+                    break;
+                case 'KeyC': // Clutch
+                    if (!clutchPressed) {
+                        clutchPressed = true;
+                        updatePedalState();
+                        updateStatusPanel();
+                    }
+                    break;
+                case 'KeyB': // Brake
+                    if (!brakePressed) {
+                        brakePressed = true;
+                        updatePedalState();
+                        updateStatusPanel();
+                    }
+                    break;
+                case 'KeyA': // Accelerator
+                    if (!acceleratorPressed) {
+                        acceleratorPressed = true;
+                        updatePedalState();
+                        updateEngineSound();
+                        updateStatusPanel();
+                    }
+                    break;
+                case 'ArrowLeft':
+                    if (steeringAngle > -45) steeringAngle -= 3;
+                    updateSteeringWheel();
+                    break;
+                case 'ArrowRight':
+                    if (steeringAngle < 45) steeringAngle += 3;
+                    updateSteeringWheel();
+                    break;
+                default:
+                    // Gear shifting (only if clutch is pressed and engine started)
+                    if (engineStarted && clutchPressed && gearMap.hasOwnProperty(e.code)) {
+                        currentGear = gearMap[e.code];
+                        updateGearBoxPointer();
+                        updateEngineSound();
+                        updateStatusPanel();
+                    }
+                    break;
+            }
+        });
+
+        document.addEventListener('keyup', function(e) {
+            switch (e.code) {
+                case 'KeyC':
+                    if (clutchPressed) {
+                        clutchPressed = false;
+                        updatePedalState();
+                        updateStatusPanel();
+                    }
+                    break;
+                case 'KeyB':
+                    if (brakePressed) {
+                        brakePressed = false;
+                        updatePedalState();
+                        updateStatusPanel();
+                    }
+                    break;
+                case 'KeyA':
+                    if (acceleratorPressed) {
+                        acceleratorPressed = false;
+                        updatePedalState();
+                        updateEngineSound();
+                        updateStatusPanel();
+                    }
+                    break;
+                case 'ArrowLeft':
+                case 'ArrowRight':
+                    // Gradual steering return to center
+                    if (steeringAngle !== 0) {
+                        steeringAngle *= 0.8;
+                        if (Math.abs(steeringAngle) < 0.5) steeringAngle = 0;
+                        updateSteeringWheel();
+                    }
+                    break;
+            }
+        });
+
+        // --- Mouse Controls for Pedals ---
+        clutchPedal.addEventListener('mousedown', ()=>{ clutchPressed=true; updatePedalState(); updateStatusPanel(); });
+        clutchPedal.addEventListener('mouseup', ()=>{ clutchPressed=false; updatePedalState(); updateStatusPanel(); });
+        clutchPedal.addEventListener('mouseleave', ()=>{ clutchPressed=false; updatePedalState(); updateStatusPanel(); });
+
+        brakePedal.addEventListener('mousedown', ()=>{ brakePressed=true; updatePedalState(); updateStatusPanel(); });
+        brakePedal.addEventListener('mouseup', ()=>{ brakePressed=false; updatePedalState(); updateStatusPanel(); });
+        brakePedal.addEventListener('mouseleave', ()=>{ brakePressed=false; updatePedalState(); updateStatusPanel(); });
+
+        acceleratorPedal.addEventListener('mousedown', ()=>{ acceleratorPressed=true; updatePedalState(); updateEngineSound(); updateStatusPanel(); });
+        acceleratorPedal.addEventListener('mouseup', ()=>{ acceleratorPressed=false; updatePedalState(); updateEngineSound(); updateStatusPanel(); });
+        acceleratorPedal.addEventListener('mouseleave', ()=>{ acceleratorPressed=false; updatePedalState(); updateEngineSound(); updateStatusPanel(); });
+
+        // --- Prevent default browser actions ---
+        window.addEventListener('keydown', function(e) {
+            if (['KeyS', 'KeyC', 'KeyB', 'KeyA', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'KeyR', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+                e.preventDefault();
+            }
+        });
+
+        // --- Main Loop ---
+        function mainLoop() {
+            updateDriving();
+            updateTrafficLight();
+            requestAnimationFrame(mainLoop);
+        }
+
+        // --- Initialization ---
+        function init() {
+            updatePedalState();
+            updateGearBoxPointer();
+            updateStatusPanel();
+            updateSpeedometer();
+            updateSteeringWheel();
+            mainLoop();
+        }
+        
+        init();
+    </script>
+</body>
+</html>
